@@ -7,8 +7,8 @@
 [![ci](https://github.com/kele-tao/flaky-hunter/actions/workflows/ci.yml/badge.svg)](https://github.com/kele-tao/flaky-hunter/actions/workflows/ci.yml)
 ![python](https://img.shields.io/badge/python-3.10%2B-3776ab)
 ![license](https://img.shields.io/badge/license-MIT-green)
-![tests](https://img.shields.io/badge/tests-166%20passing-brightgreen)
-![coverage](https://img.shields.io/badge/core%20coverage-92%25-brightgreen)
+![tests](https://img.shields.io/badge/tests-184%20passing-brightgreen)
+![coverage](https://img.shields.io/badge/core%20coverage-93%25-brightgreen)
 ![dependencies](https://img.shields.io/badge/runtime%20deps-0-blue)
 
 ![flaky-hunter analyze](docs/screenshot.png)
@@ -28,7 +28,7 @@ flaky-hunter 读取你本来就在上传的历史数据，把统计做对，然�
 - **按代价排序。** `impact = score x average duration x failures`，所以一次 31 秒的超时，会排在一条 20 毫秒、抖动频率相同的断言之前。
 - **按签名聚类失败。** 数字、host:port 对、路径、UUID 和耗时都被归一化抹掉，于是 14 条因为同一个数据库超时而失败的测试会收敛成一行，你可以直接据此行动。
 - **找出相关失败。** 在同一批运行里一起失败的两条测试，背后是一个共享 fixture，而不是两个 flake；Jaccard 重叠度加上并查集（union-find）把它们归到一组。
-- **产出四份报告。** 终端排行榜、Markdown、JSON（机器可读的契约），以及一个自包含的 HTML 文件，内置内联 SVG 迷你走势图（sparklines）——不依赖 CDN、没有 JavaScript 构建步骤、离线可打开。
+- **产出五份报告。** 终端排行榜、Markdown、JSON（机器可读的契约）、面向 GitHub code scanning 的 SARIF 2.1.0，以及一个自包含的 HTML 文件——内置内联 SVG 迷你走势图（sparklines），可排序、可筛选、点开每一行就能看到它背后的证据——不依赖 CDN、没有框架、没有构建步骤、离线可打开。
 - **生成修复方案。** `flaky-hunter quarantine` 会写出或合并一份 `pytest.ini`，其中包含 `quarantine` marker 和 `addopts = -m "not quarantine"`，并打印出需要粘贴到每条测试上方的 `@pytest.mark.quarantine` 注解。
 - **与基线做差异。** `--baseline baseline.json` 报告新出现的不稳定、恶化的以及*已修复*的测试；`--fail-on-new` 把它变成一个 CI 门禁。
 - **能自我解释。** `flaky-hunter explain <test>` 会打印历史、算式，以及很可能与它同根因的相关测试。
@@ -45,7 +45,7 @@ cd flaky-hunter
 pip install -e .
 ```
 
-安装完成后，用 `flaky-hunter --help` 或 `python -m flaky_hunter --help` 都可以。
+安装完成后，用 `flaky-hunter --help` 或 `python -m flaky_hunter --help` 都可以。在无法编码方块字符的终端上（例如使用 cp936 的 Windows 控制台），报告会退化成 ASCII 输出，而不是抛出 `UnicodeEncodeError`。
 
 ## 用法
 
@@ -54,12 +54,12 @@ pip install -e .
 ```console
 $ python -m flaky_hunter analyze examples/results
   flaky-hunter  40 runs  40 files  1,000 results
-  ------------------------------------------------------------------------------------------------
+  ────────────────────────────────────────────────────────────────────────────────────────────────
   25 tests tracked   4 flaky   60 failing observations   ~27m57s of CI time in flaky tests
   window 2026-01-01T09:00:00Z .. 2026-02-12T09:39:00Z
   fixed 1   flaky 4   regressed 1   single-failure 1
 
-  leaderboard (ranked by impact = score x duration x failures)
+  ▍ leaderboard  ranked by impact = score x duration x failures
   #  test                                        score   fail  runs  P->F  impact    avg  history                                   verdict
   1  tests/test_api.py::test_fetch_times_out      0.26  12/40   30%  0.29  98.325  31.1s  ██████✗███✗█████✗██✗✗███✗███✗█████✗✗✗✗█✗  flaky
   2  tests/test_api.py::test_retry_after_timeo…   0.22   9/40   22%  0.27  19.109  9.45s  █✗███✗█✗██✗█████✗█████✗███✗✗████████✗███  flaky
@@ -70,15 +70,15 @@ $ python -m flaky_hunter analyze examples/results
   7  tests/test_metrics.py::test_gauge_reset      0.02   1/40    2%  0.03   0.000   20ms  █████████████████✗██████████████████████  single-failure
   8  tests/test_report.py::test_export_pdf        0.00   0/40    0%  0.00   0.000  1.44s  ███████··███████████████████████████████  stable
 
-  failure signatures (1 cluster(s) with 2+ tests)
+  ▍ failure signatures  1 cluster(s) with 2+ tests
      2 tests x 21 failures  socket.timeout: connection to <host><path> timed out <timing>
        tests/test_api.py::test_fetch_times_out
        tests/test_api.py::test_retry_after_timeout
 
-  correlated failures (same runs -> suspect a shared fixture)
+  ▍ correlated failures  same runs -> suspect a shared fixture
     jaccard 1.00  tests/test_metrics.py::test_flush_metri…  <->  tests/test_cache.py::test_eviction_race
 
-  suggested quarantine (4 test(s) above score 0.20)
+  ▍ suggested quarantine  4 test(s) above score 0.20
     0.26  tests/test_api.py::test_fetch_times_out  saves ~14m30s
     0.22  tests/test_api.py::test_retry_after_timeout  saves ~4m52s
     0.24  tests/test_metrics.py::test_flush_metrics  saves ~27.9s
@@ -86,7 +86,7 @@ $ python -m flaky_hunter analyze examples/results
 
   run: flaky-hunter quarantine <results> --threshold 0.20
 
-  next  flaky-hunter explain <test-id>   |   flaky-hunter report results/ --format html
+  next  flaky-hunter explain <test-id>   |   flaky-hunter report results/ --format html   (17 ms)
 ```
 
 屏幕上每一条测试，都是带种子的合成语料（`benchmarks/gen_results.py`）中 25 条里的一条，上面每一个数字都由那 40 份 JUnit 文件计算得出。对同一批文件重跑同一条命令，输出逐字节一致。
@@ -153,15 +153,26 @@ addopts = -m "not quarantine"
 ### 报告
 
 ```bash
-flaky-hunter report results/ --format md   -o report.md     # GitHub comment
-flaky-hunter report results/ --format json -o report.json   # machine contract
-flaky-hunter report results/ --html        -o report.html   # self-contained page
-flaky-hunter report results/ --format terminal              # same as analyze
+flaky-hunter report results/ --format md    -o report.md     # GitHub comment
+flaky-hunter report results/ --format json  -o report.json   # machine contract
+flaky-hunter report results/ --html         -o report.html   # self-contained page
+flaky-hunter report results/ --format sarif -o flaky.sarif   # SARIF 2.1.0 for code scanning
+flaky-hunter report results/ --format terminal               # same as analyze
 ```
 
-HTML 报告是单个文件，不发起任何外部请求：内联 CSS、内联 SVG 迷你走势图（每次运行一根竖条，失败为红色），以及可直接复制的隔离片段。提交进仓库的截图 [docs/report.png](docs/report.png) 就是那个文件由无头浏览器渲染出来的结果：
+HTML 报告是单个文件，不发起任何外部请求：内联 CSS、内联 SVG 迷你走势图（每次运行一根竖条，失败为红色，悬停显示运行 id）以及可直接复制的隔离片段。几 KB 的内联原生 JavaScript 让排行榜可排序（点表头）、可筛选（搜索框 + 判定标签），并且可下钻（点开一行就能看到它背后的算式与失败信息），页面跟随系统的深色/浅色偏好并带手动切换。关掉 JavaScript，它仍然是一份完整的静态报告。提交进仓库的截图 [docs/report.png](docs/report.png) 就是那个文件由无头浏览器渲染出来的结果：
 
 ![flaky-hunter HTML report](docs/report.png)
+
+`--format sarif` 输出标准的 SARIF 2.1.0：每条不稳定测试一个发现项（规则 `FH001`，位置指向测试文件，带稳定指纹，score / 失败率 / impact 写在 properties 里），于是同一批发现项会直接出现在 GitHub 的 code scanning 界面里：
+
+```yaml
+- name: flaky tests
+  run: flaky-hunter report results/ --format sarif -o flaky.sarif
+- uses: github/codeql-action/upload-sarif@v3
+  with:
+    sarif_file: flaky.sarif
+```
 
 ### 支持的输入
 
@@ -177,16 +188,31 @@ HTML 报告是单个文件，不发起任何外部请求：内联 CSS、内联 S
 ```console
 $ python -m flaky_hunter analyze examples/raw-log
   flaky-hunter  10 runs  10 files  250 results
-  ------------------------------------------------------------------------------------------------
+  ────────────────────────────────────────────────────────────────────────────────────────────────
   25 tests tracked   2 flaky   17 failing observations   ~0ms of CI time in flaky tests
   fixed 1   flaky 2   single-failure 2
 
-  leaderboard (ranked by impact = score x duration x failures)
-  #  test                                        score   fail  runs  P->F  impact    avg  history     verdict
-  1  tests/test_api.py::test_retry_after_timeo…   0.32   6/10   60%  0.50   1.937    n/a  ██✗✗✗██✗✗✗  flaky
-  2  tests/test_auth.py::test_legacy_login        0.32   6/10   60%  0.33   1.937    n/a  ✗✗✗✗█✗✗███  fixed
-  3  tests/test_api.py::test_fetch_times_out      0.27   3/10   30%  0.50   0.804    n/a  █✗███✗█✗██  flaky
-  4  tests/test_cache.py::test_eviction_race      0.06   1/10   10%  0.12   0.063    n/a  ██✗███████  single-failure
+  ▍ leaderboard  ranked by impact = score x duration x failures
+  #  test                                        score  fail  runs  P->F  impact  avg  history     verdict
+  1  tests/test_api.py::test_retry_after_timeo…   0.32  6/10   60%  0.50   1.937  n/a  ██✗✗✗██✗✗✗  flaky
+  2  tests/test_auth.py::test_legacy_login        0.32  6/10   60%  0.33   1.937  n/a  ✗✗✗✗█✗✗███  fixed
+  3  tests/test_api.py::test_fetch_times_out      0.27  3/10   30%  0.50   0.804  n/a  █✗███✗█✗██  flaky
+  4  tests/test_cache.py::test_eviction_race      0.06  1/10   10%  0.12   0.063  n/a  ██✗███████  single-failure
+  5  tests/test_metrics.py::test_flush_metrics    0.06  1/10   10%  0.12   0.063  n/a  ██✗███████  single-failure
+  6  tests/test_report.py::test_export_pdf        0.00  0/10    0%  0.00   0.000  n/a  ███████··█  stable
+
+  ▍ failure signatures  1 cluster(s) with 2+ tests
+     2 tests x 9 failures  socket.timeout: connection to <host><path> timed out <timing>
+       tests/test_api.py::test_retry_after_timeout
+       tests/test_api.py::test_fetch_times_out
+
+  ▍ suggested quarantine  2 test(s) above score 0.20
+    0.32  tests/test_api.py::test_retry_after_timeout  saves ~0ms
+    0.27  tests/test_api.py::test_fetch_times_out  saves ~0ms
+
+  run: flaky-hunter quarantine <results> --threshold 0.20
+
+  next  flaky-hunter explain <test-id>   |   flaky-hunter report results/ --format html   (6 ms)
 ```
 
 ### CI 中的基线门禁
@@ -225,7 +251,7 @@ flowchart LR
     D --> J["Jaccard overlap on failing run-sets"]
     G --> K["signature clusters"]
     J --> L["union-find suspicion groups"]
-    I --> M["terminal · md · json · html"]
+    I --> M["terminal · md · json · sarif · html"]
     K --> M
     L --> M
     M --> N["quarantine → pytest.ini"]
@@ -283,24 +309,24 @@ flagged 4  precision 0.75  recall 1.00  false positives 1
 
 **2. 用几何平均，于是“总是失败”得分为零。** 替代方案——数失败次数、按次数排名——会让排行榜顶部挤满坏掉的测试，而这恰恰是团队早就在无视的噪声。乘以翻转率意味着工具回答的是“什么是间歇性出错的”，而 `broken`／`regressed` 判定承载另一个答案，又不污染 flaky 清单。代价是：按这个度量，一条 90% 时间失败的测试比一条 50% 时间失败的测试*更不*不稳定。这是刻意的——90% 的那条会被常规 CI 抓住，50% 的那条永远不会。
 
-**3. 纯标准库、离线、单文件 HTML。** 没有 HTTP 客户端，意味着 CI 里没有凭据、没有限流，而且这个查不稳定测试的工具自己不会带上不稳定测试。HTML 报告没有 CDN 引入、没有 JS 框架，所以在飞机上从 artifact 压缩包里解开也能打开。代价是：没有交互式过滤、没有下钻、没有实时仪表盘。`--format json` 是给想自己搭这些的人的逃生出口。
+**3. 纯标准库、离线、单文件 HTML。** 没有 HTTP 客户端，意味着 CI 里没有凭据、没有限流，而且这个查不稳定测试的工具自己不会带上不稳定测试。HTML 报告没有 CDN 引入、没有框架、没有构建步骤——排序、筛选、行展开和主题切换就是那同一个文件里几 KB 的内联原生 JavaScript，所以在飞机上从 artifact 压缩包里解开也能打开，禁用 JavaScript 也照样能读。代价是：交互只停留在一个页面上，没有实时仪表盘、没有保存视图、没有服务端；`--format json` 和 `--format sarif` 是想做长期方案的人的逃生出口。
 
 ## 性能与基准测试
 
-由 `python benchmarks/run.py` 生成（Windows 11，Python 3.12.10，笔记本单核；完整表格和原始 JSON 见 [benchmarks/RESULTS.md](benchmarks/RESULTS.md) 和 [benchmarks/results.json](benchmarks/results.json)）：
+由 `python benchmarks/run.py` 生成（Windows 11，Python 3.12.13，笔记本单核；完整表格和原始 JSON 见 [benchmarks/RESULTS.md](benchmarks/RESULTS.md) 和 [benchmarks/results.json](benchmarks/results.json)）：
 
 | 语料 | 运行数 | 结果数 | 测试数 | 分析耗时（s） | 结果/秒 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| example-40x25 | 40 | 1,000 | 25 | 0.03 | 30,952 |
-| medium-200x25 | 200 | 5,000 | 25 | 0.19 | 26,289 |
-| large-1000x25 | 1,000 | 25,000 | 25 | 0.88 | 28,559 |
+| example-40x25 | 40 | 1,000 | 25 | 0.02 | 54,892 |
+| medium-200x25 | 200 | 5,000 | 25 | 0.08 | 60,200 |
+| large-1000x25 | 1,000 | 25,000 | 25 | 0.47 | 53,648 |
 
 | 原始 CI 日志兜底 | 文件大小（MB） | 测试数 | 分析耗时（s） | 结果/秒 |
 | ---: | ---: | ---: | ---: | ---: |
-| 50,000 条结果行 | 2.6 | 120 | 0.67 | 74,177 |
-| 100,000 条结果行 | 5.2 | 120 | 1.31 | 76,111 |
+| 50,000 条结果行 | 2.6 | 120 | 0.31 | 159,583 |
+| 100,000 条结果行 | 5.2 | 120 | 0.66 | 151,136 |
 
-100,000 条解析出的测试结果耗时 1.31 秒，其中包含从磁盘读取一份 5.2 MB 的日志、打分、签名聚类和相关检测。打分环节是 O(results) 的，外加按运行索引对每条测试做一次排序；相关检测只比较至少失败过两次的测试，因此在健康的测试套件上它永远不会退化成二次复杂度。
+100,000 条解析出的测试结果耗时 0.66 秒，其中包含从磁盘读取一份 5.2 MB 的日志、打分、签名聚类和相关检测。打分环节是 O(results) 的，外加按运行索引对每条测试做一次排序；相关检测只比较至少失败过两次的测试，因此在健康的测试套件上它永远不会退化成二次复杂度。渲染一份已算好的分析同样不在关键路径上：1,000 条结果的 HTML 报告耗时 0.6 毫秒（见 `benchmarks/results.json` 的 `report_seconds`）。
 
 ## 对比
 
@@ -313,7 +339,7 @@ flagged 4  precision 0.75  recall 1.00  false positives 1
 | 能否处理历史 artifact | **能** | 不能，只看当前运行 | 能，前提是你上传 |
 | 相关失败检测 | 有（Jaccard + 并查集） | 无 | 部分 |
 | 生成隔离配置 | **有** | 无 | 手动 |
-| 交互式 UI | 无 | 无 | **有** |
+| 交互式 UI | 静态 HTML 报告里可排序、可筛选、可下钻 | 无 | **有**，实时仪表盘 |
 | 多语言结果 | JUnit XML + pytest JSON + 日志 | 仅 pytest | 广泛，通过 agent |
 
 **如果你想要的是十分钟内拿到一个绿色的构建，pytest-rerunfailures 更好**：它重试然后继续。flaky-hunter 面向的是下一周，当你希望重试停下来的时候。**BuildPulse 和 Datadog 在组织级仪表盘、跨数百个仓库的历史趋势以及告警上更好**；它们要花钱，而且需要部署 agent。**这里的任何东西都不是这两者的替代品**——它是那个能从你已有的 artifact 里产出一份站得住脚的隔离清单的最小方案。
@@ -323,8 +349,8 @@ flagged 4  precision 0.75  recall 1.00  false positives 1
 - 感知耗时的不稳定：一条通过得很慢、一旦越过超时阈值就失败的测试，它的不稳定是有*原因*的；目前耗时只参与影响排名。
 - 感知签名的隔离：隔离整个聚类（一个 bug），而不是 14 条各自独立列出的测试。
 - 一种紧凑、可 diff 的基线格式，好让基线变化能在 pull request 里被审视。
-- `--format sarif`，让发现项出现在 GitHub 的 code scanning 界面里。
 - `flaky-hunter tune`，从团队自己的历史里挑一个阈值，把 `benchmarks/evaluate.py` 已经在打印的扫描过程暴露出来。
+- 把一个聚类当成一项工作来分派：现在报告会把相关测试互相链接起来，但隔离清单仍然逐条列出它们。
 
 1.0 刻意没有做的部分——自动二分、实时 CI API、重跑编排、机器学习分类——在 [docs/ROADMAP.md](docs/ROADMAP.md) 里连同原因一起记录了。
 
@@ -334,12 +360,12 @@ flagged 4  precision 0.75  recall 1.00  false positives 1
 
 | 检查项 | 命令 | 结果 |
 | --- | --- | --- |
-| 测试 | `pytest -q` | 166 通过，无网络、无 sleep |
-| 覆盖率 | `pytest --cov=flaky_hunter --cov-branch` | `src/flaky_hunter` 上 92% 行 + 分支 |
+| 测试 | `pytest -q` | 184 通过，无网络、无 sleep |
+| 覆盖率 | `pytest --cov=flaky_hunter --cov-branch` | `src/flaky_hunter` 上 93% 行 + 分支 |
 | 静态检查 | `ruff check . && ruff format --check .` | 在行长 100 下干净 |
 | CI | GitHub Actions | Python 3.10、3.11 和 3.12，全绿 |
 
-测试套件覆盖了每一个解析器（正常路径、畸形输入、空输入、unicode CJK + emoji、2,000 条结果的冒烟测试）、对着手算值校验的打分数学、各报告渲染器（包括对不可信测试名的 HTML 转义）、对照一份已存在的 `pytest.ini` 的隔离合并语义、基线差异，以及 CLI 的 0/1/2 退出码。
+测试套件覆盖了每一个解析器（正常路径、畸形输入、空输入、unicode CJK + emoji、2,000 条结果的冒烟测试）、对着手算值校验的打分数学、各报告渲染器（包括对不可信测试名的 HTML 转义、交互式报告的标记与 SARIF 结构）、对照一份已存在的 `pytest.ini` 的隔离合并语义、基线差异、无法编码方块字符的控制台所走的 ASCII 退化路径，以及 CLI 的 0/1/2 退出码。
 
 ## 参与贡献
 

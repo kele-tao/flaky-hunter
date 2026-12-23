@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import pathlib
 import sys
 import time
@@ -20,13 +21,14 @@ from .quarantine import write_ini
 from .report_html import render_html
 from .report_json import render_json
 from .report_md import render_markdown
+from .report_sarif import render_sarif
 from .stats import FLAKY_THRESHOLD, parse_test_selector
 from .terminal import render_analyze
 
 EXIT_OK = 0
 EXIT_FINDINGS = 1
 EXIT_USAGE = 2
-FORMATS = ("terminal", "md", "json", "html")
+FORMATS = ("terminal", "md", "json", "html", "sarif")
 
 
 class FlakyArgumentParser(argparse.ArgumentParser):
@@ -114,7 +116,7 @@ def build_parser() -> FlakyArgumentParser:
         help="exit 1 when the baseline diff reports newly flaky or worsened tests",
     )
 
-    report = sub.add_parser("report", help="write a Markdown, JSON or HTML report")
+    report = sub.add_parser("report", help="write a Markdown, JSON, HTML or SARIF report")
     common(report)
     report.add_argument(
         "--format",
@@ -222,6 +224,8 @@ def _cmd_report(args: argparse.Namespace, painter: Painter) -> int:
         text = render_json(analysis)
     elif fmt == "html":
         text = render_html(analysis, limit=args.top, title=args.title)
+    elif fmt == "sarif":
+        text = render_sarif(analysis)
     else:
         text = render_analyze(analysis, painter)
         if args.out is None:
@@ -331,8 +335,23 @@ def _print_summary(analysis: Analysis, painter: Painter, elapsed_ms: float) -> N
     )
 
 
+def _tolerant(stream: object) -> None:
+    """Keep an unencodable character from turning a report into a traceback.
+
+    Windows consoles default to cp936/cp1252; anything the stdout encoding cannot
+    represent is replaced instead of raising UnicodeEncodeError mid-render.
+    """
+    reconfigure = getattr(stream, "reconfigure", None)
+    if reconfigure is None:
+        return
+    with contextlib.suppress(OSError, ValueError):
+        reconfigure(errors="replace")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Entry point. Returns the process exit code."""
+    _tolerant(sys.stdout)
+    _tolerant(sys.stderr)
     parser = build_parser()
     args = parser.parse_args(list(argv) if argv is not None else None)
     if not args.command:

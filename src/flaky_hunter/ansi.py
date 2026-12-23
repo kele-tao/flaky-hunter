@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sys
+from functools import lru_cache
 
 RESET = "\x1b[0m"
 BOLD = "\x1b[1m"
@@ -64,4 +65,30 @@ VERDICT_COLOURS = {
 }
 
 GLYPHS = {"pass": "\u2588", "fail": "\u2717", "skip": "\u00b7", "error": "\u2717"}
+ASCII_GLYPHS = {"pass": "#", "fail": "X", "skip": ".", "error": "X"}
 GLYPH_COLOURS = {"pass": GREEN, "fail": RED, "skip": GREY, "error": BRIGHT_RED}
+
+_DECORATION = "\u2717\u2588\u258d\u2500\u2026"
+
+
+@lru_cache(maxsize=8)
+def _can_encode(encoding: str) -> bool:
+    try:
+        _DECORATION.encode(encoding)
+    except (UnicodeEncodeError, LookupError):
+        return False
+    return True
+
+
+def unicode_glyphs(stream: object = None) -> bool:
+    """True when the output stream can encode the block glyphs we draw with.
+
+    A Windows console defaulting to cp936 (or any ASCII stream) cannot encode
+    U+2717, and printing it used to abort the report with a UnicodeEncodeError.
+    Reports degrade to ASCII instead of crashing.
+    """
+    target = sys.stdout if stream is None else stream
+    encoding = getattr(target, "encoding", None)
+    if not encoding:
+        return True
+    return _can_encode(encoding)

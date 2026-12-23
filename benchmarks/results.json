@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-11-23T08:05:10Z",
+  "generated_at": "2026-12-23T06:18:07Z",
   "environment": {
     "platform": "Windows 11",
-    "python": "3.12.10",
+    "python": "3.12.13",
     "machine": "AMD64"
   },
   "corpora": [
@@ -11,13 +11,13 @@
       "results": 1000,
       "tests": 25,
       "flaky": 4,
-      "parse_and_analyse_seconds": 0.0324,
-      "median_seconds": 0.04,
-      "results_per_second": 30875,
+      "parse_and_analyse_seconds": 0.0182,
+      "median_seconds": 0.0211,
+      "results_per_second": 54892,
       "report_seconds": {
-        "json": 0.0039,
-        "markdown": 0.0003,
-        "html": 0.0011
+        "json": 0.001,
+        "markdown": 0.0001,
+        "html": 0.0006
       },
       "name": "example-40x25"
     },
@@ -26,13 +26,13 @@
       "results": 5000,
       "tests": 25,
       "flaky": 4,
-      "parse_and_analyse_seconds": 0.1784,
-      "median_seconds": 0.1799,
-      "results_per_second": 28023,
+      "parse_and_analyse_seconds": 0.0831,
+      "median_seconds": 0.085,
+      "results_per_second": 60200,
       "report_seconds": {
-        "json": 0.0072,
-        "markdown": 0.0005,
-        "html": 0.0023
+        "json": 0.0041,
+        "markdown": 0.0003,
+        "html": 0.0024
       },
       "name": "medium-200x25"
     },
@@ -40,14 +40,14 @@
       "runs": 1000,
       "results": 25000,
       "tests": 25,
-      "flaky": 4,
-      "parse_and_analyse_seconds": 1.3599,
-      "median_seconds": 1.6211,
-      "results_per_second": 18383,
+      "flaky": 3,
+      "parse_and_analyse_seconds": 0.466,
+      "median_seconds": 0.5193,
+      "results_per_second": 53648,
       "report_seconds": {
-        "json": 0.0405,
-        "markdown": 0.0023,
-        "html": 0.0174
+        "json": 0.019,
+        "markdown": 0.0008,
+        "html": 0.015
       },
       "name": "large-1000x25"
     }
@@ -57,18 +57,18 @@
       "result_lines": 50000,
       "file_mb": 2.62,
       "tests": 120,
-      "parse_and_analyse_seconds": 0.7015,
-      "median_seconds": 0.7142,
-      "results_per_second": 71272
+      "parse_and_analyse_seconds": 0.3133,
+      "median_seconds": 0.3437,
+      "results_per_second": 159583
     },
     {
       "result_lines": 100000,
       "file_mb": 5.24,
       "tests": 120,
-      "parse_and_analyse_seconds": 1.0618,
-      "median_seconds": 1.1109,
-      "results_per_second": 94178
+      "parse_and_analyse_seconds": 0.6617,
+      "median_seconds": 0.6896,
+      "results_per_second": 151136
     }
   ],
-  "wall_seconds": 16.43
+  "wall_seconds": 6.61
 }

@@ -5,7 +5,19 @@ from __future__ import annotations
 import shutil
 
 from .analysis import Analysis
-from .ansi import BOLD, CYAN, DIM, GREEN, GREY, RED, VERDICT_COLOURS, WHITE, YELLOW, Painter
+from .ansi import (
+    BOLD,
+    CYAN,
+    DIM,
+    GREEN,
+    GREY,
+    RED,
+    VERDICT_COLOURS,
+    WHITE,
+    YELLOW,
+    Painter,
+    unicode_glyphs,
+)
 from .formatting import (
     history_glyphs,
     human_count,
@@ -19,10 +31,28 @@ from .formatting import (
 
 MAX_ROWS = 12
 MAX_CLUSTERS = 4
+RULE = "\u2500"
+ACCENT = "\u258d"
 
 
 def _width(default: int = 100) -> int:
     return max(min(shutil.get_terminal_size((default, 24)).columns, 140), 80)
+
+
+def _rule_char() -> str:
+    return RULE if unicode_glyphs() else "-"
+
+
+def _accent() -> str:
+    return ACCENT if unicode_glyphs() else "|"
+
+
+def _section(painter: Painter, title: str, note: str = "") -> str:
+    """Section heading with a coloured bar: the eye finds blocks faster than lines."""
+    head = painter("  " + _accent() + " ", CYAN) + painter(title, BOLD, WHITE)
+    if note:
+        head += painter("  " + note, DIM)
+    return head
 
 
 def _header(analysis: Analysis, painter: Painter) -> list[str]:
@@ -42,7 +72,7 @@ def _header(analysis: Analysis, painter: Painter) -> list[str]:
             GREY,
         )
     )
-    lines.append(paint("  " + "-" * (width - 4), GREY))
+    lines.append(paint("  " + _rule_char() * (width - 4), GREY))
     flaky = analysis.flaky
     wasted = sum(item.total_duration for item in flaky)
     lines.append(
@@ -80,11 +110,12 @@ def _leaderboard(analysis: Analysis, painter: Painter) -> list[str]:
         shown = analysis.stats[:MAX_ROWS]
     for rank, item in enumerate(shown, 1):
         verdict_colour = VERDICT_COLOURS.get(item.verdict, WHITE)
+        score_colour = YELLOW if item.score >= analysis.threshold else GREY
         rows.append(
             [
                 paint(str(rank), GREY),
                 truncate(item.test_id, 42),
-                short_score(item.score),
+                paint(short_score(item.score), score_colour),
                 f"{item.failures}/{item.runs}",
                 pct(item.failure_rate, 0),
                 f"{item.chain.pass_to_fail:.2f}",
@@ -94,7 +125,7 @@ def _leaderboard(analysis: Analysis, painter: Painter) -> list[str]:
                 paint(item.verdict, verdict_colour),
             ]
         )
-    lines = [paint("  leaderboard (ranked by impact = score x duration x failures)", BOLD)]
+    lines = [_section(paint, "leaderboard", "ranked by impact = score x duration x failures")]
     for line in render_table(rows, aligns="rlrrrrrrll", gap=2):
         lines.append("  " + line)
     lines.append("")
@@ -106,10 +137,7 @@ def _clusters(analysis: Analysis, painter: Painter) -> list[str]:
     clusters = analysis.correlations.clusters
     if not clusters:
         return []
-    lines = [
-        paint("  failure signatures", BOLD)
-        + paint(f" ({len(clusters)} cluster(s) with 2+ tests)", DIM)
-    ]
+    lines = [_section(paint, "failure signatures", f"{len(clusters)} cluster(s) with 2+ tests")]
     for cluster in clusters[:MAX_CLUSTERS]:
         label = truncate(cluster.label.replace("\n", " "), 74)
         lines.append(
@@ -131,7 +159,7 @@ def _correlated(analysis: Analysis, painter: Painter) -> list[str]:
     pairs = analysis.correlations.pairs
     if not pairs:
         return []
-    lines = [paint("  correlated failures (same runs -> suspect a shared fixture)", BOLD)]
+    lines = [_section(paint, "correlated failures", "same runs -> suspect a shared fixture")]
     for pair in pairs[:4]:
         lines.append(
             "    "
@@ -150,7 +178,7 @@ def _baseline(analysis: Analysis, painter: Painter) -> list[str]:
     if not diff:
         return []
     paint = painter
-    lines = [paint("  baseline diff", BOLD) + paint(f" ({analysis.baseline_path})", DIM)]
+    lines = [_section(paint, "baseline diff", f"against {analysis.baseline_path}")]
     if diff["newly_flaky"]:
         lines.append("    " + paint(f"NEW flaky   {len(diff['newly_flaky'])}", BOLD, RED))
         for test_id in diff["newly_flaky"][:5]:
@@ -179,8 +207,11 @@ def _quarantine(analysis: Analysis, painter: Painter) -> list[str]:
     if not candidates:
         return []
     lines = [
-        paint("  suggested quarantine", BOLD)
-        + paint(f" ({len(analysis.flaky)} test(s) above score {analysis.threshold:.2f})", DIM)
+        _section(
+            paint,
+            "suggested quarantine",
+            f"{len(analysis.flaky)} test(s) above score {analysis.threshold:.2f}",
+        )
     ]
     for item in candidates:
         lines.append(
@@ -207,7 +238,7 @@ def _quarantine(analysis: Analysis, painter: Painter) -> list[str]:
 def _warnings(analysis: Analysis, painter: Painter) -> list[str]:
     if not analysis.warnings:
         return []
-    lines = [painter("  warnings", BOLD, YELLOW)]
+    lines = [_section(painter, "warnings")]
     for warning in analysis.warnings[:5]:
         lines.append(painter("    " + truncate(warning, 96), GREY))
     if len(analysis.warnings) > 5:

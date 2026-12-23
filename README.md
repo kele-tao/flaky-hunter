@@ -9,8 +9,8 @@ a `pytest.ini` that quarantines them today.**
 [![ci](https://github.com/kele-tao/flaky-hunter/actions/workflows/ci.yml/badge.svg)](https://github.com/kele-tao/flaky-hunter/actions/workflows/ci.yml)
 ![python](https://img.shields.io/badge/python-3.10%2B-3776ab)
 ![license](https://img.shields.io/badge/license-MIT-green)
-![tests](https://img.shields.io/badge/tests-166%20passing-brightgreen)
-![coverage](https://img.shields.io/badge/core%20coverage-92%25-brightgreen)
+![tests](https://img.shields.io/badge/tests-184%20passing-brightgreen)
+![coverage](https://img.shields.io/badge/core%20coverage-93%25-brightgreen)
 ![dependencies](https://img.shields.io/badge/runtime%20deps-0-blue)
 
 ![flaky-hunter analyze](docs/screenshot.png)
@@ -48,9 +48,10 @@ and what is the shared cause?**
   collapse into one line you can act on.
 - **Finds correlated failures.** Two tests that fail in the same runs are one
   shared fixture, not two flakes; Jaccard overlap plus union-find groups them.
-- **Produces four reports.** Terminal leaderboard, Markdown, JSON (the machine
-  contract) and a self-contained HTML file with inline SVG sparklines — no CDN,
-  no JavaScript build step, opens offline.
+- **Produces five reports.** Terminal leaderboard, Markdown, JSON (the machine
+  contract), SARIF 2.1.0 for GitHub code scanning, and a self-contained HTML file
+  with inline SVG sparklines that sorts, filters and expands down to the evidence
+  behind each row — no CDN, no framework, no build step, opens offline.
 - **Generates the fix.** `flaky-hunter quarantine` writes or merges a `pytest.ini`
   with a `quarantine` marker and `addopts = -m "not quarantine"`, and prints the
   exact `@pytest.mark.quarantine` annotations to paste above each test.
@@ -71,7 +72,9 @@ cd flaky-hunter
 pip install -e .
 ```
 
-Then either `flaky-hunter --help` or `python -m flaky_hunter --help`.
+Then either `flaky-hunter --help` or `python -m flaky_hunter --help`. Reports
+degrade to ASCII on terminals that cannot encode the block glyphs (a Windows
+console on cp936, for instance) instead of raising `UnicodeEncodeError`.
 
 ## Usage
 
@@ -80,12 +83,12 @@ Then either `flaky-hunter --help` or `python -m flaky_hunter --help`.
 ```console
 $ python -m flaky_hunter analyze examples/results
   flaky-hunter  40 runs  40 files  1,000 results
-  ------------------------------------------------------------------------------------------------
+  ────────────────────────────────────────────────────────────────────────────────────────────────
   25 tests tracked   4 flaky   60 failing observations   ~27m57s of CI time in flaky tests
   window 2026-01-01T09:00:00Z .. 2026-02-12T09:39:00Z
   fixed 1   flaky 4   regressed 1   single-failure 1
 
-  leaderboard (ranked by impact = score x duration x failures)
+  ▍ leaderboard  ranked by impact = score x duration x failures
   #  test                                        score   fail  runs  P->F  impact    avg  history                                   verdict
   1  tests/test_api.py::test_fetch_times_out      0.26  12/40   30%  0.29  98.325  31.1s  ██████✗███✗█████✗██✗✗███✗███✗█████✗✗✗✗█✗  flaky
   2  tests/test_api.py::test_retry_after_timeo…   0.22   9/40   22%  0.27  19.109  9.45s  █✗███✗█✗██✗█████✗█████✗███✗✗████████✗███  flaky
@@ -96,15 +99,15 @@ $ python -m flaky_hunter analyze examples/results
   7  tests/test_metrics.py::test_gauge_reset      0.02   1/40    2%  0.03   0.000   20ms  █████████████████✗██████████████████████  single-failure
   8  tests/test_report.py::test_export_pdf        0.00   0/40    0%  0.00   0.000  1.44s  ███████··███████████████████████████████  stable
 
-  failure signatures (1 cluster(s) with 2+ tests)
+  ▍ failure signatures  1 cluster(s) with 2+ tests
      2 tests x 21 failures  socket.timeout: connection to <host><path> timed out <timing>
        tests/test_api.py::test_fetch_times_out
        tests/test_api.py::test_retry_after_timeout
 
-  correlated failures (same runs -> suspect a shared fixture)
+  ▍ correlated failures  same runs -> suspect a shared fixture
     jaccard 1.00  tests/test_metrics.py::test_flush_metri…  <->  tests/test_cache.py::test_eviction_race
 
-  suggested quarantine (4 test(s) above score 0.20)
+  ▍ suggested quarantine  4 test(s) above score 0.20
     0.26  tests/test_api.py::test_fetch_times_out  saves ~14m30s
     0.22  tests/test_api.py::test_retry_after_timeout  saves ~4m52s
     0.24  tests/test_metrics.py::test_flush_metrics  saves ~27.9s
@@ -112,7 +115,7 @@ $ python -m flaky_hunter analyze examples/results
 
   run: flaky-hunter quarantine <results> --threshold 0.20
 
-  next  flaky-hunter explain <test-id>   |   flaky-hunter report results/ --format html
+  next  flaky-hunter explain <test-id>   |   flaky-hunter report results/ --format html   (17 ms)
 ```
 
 Every test on screen is one of 25 in a seeded synthetic corpus
@@ -184,18 +187,37 @@ The merge is idempotent and refuses to edit a config file whose only section is
 ### Reports
 
 ```bash
-flaky-hunter report results/ --format md   -o report.md     # GitHub comment
-flaky-hunter report results/ --format json -o report.json   # machine contract
-flaky-hunter report results/ --html        -o report.html   # self-contained page
-flaky-hunter report results/ --format terminal              # same as analyze
+flaky-hunter report results/ --format md    -o report.md     # GitHub comment
+flaky-hunter report results/ --format json  -o report.json   # machine contract
+flaky-hunter report results/ --html         -o report.html   # self-contained page
+flaky-hunter report results/ --format sarif -o flaky.sarif   # SARIF 2.1.0 for code scanning
+flaky-hunter report results/ --format terminal               # same as analyze
 ```
 
 The HTML report is one file with no external requests: inline CSS, inline SVG
-sparklines (one bar per run, red for failure), and the quarantine snippet ready to
-copy. The committed screenshot at [docs/report.png](docs/report.png) is that file,
-rendered by a headless browser:
+sparklines (one bar per run, red for failure, run id on hover) and the quarantine
+snippet ready to copy. A few kilobytes of inline vanilla JavaScript make the
+leaderboard sortable (click a header), filterable (search box + verdict chips) and
+drillable (click a row for the arithmetic and the failure messages behind it), and
+the page follows your system's dark/light preference with a manual toggle. Turn
+JavaScript off and it is still the complete static report. The committed
+screenshot at [docs/report.png](docs/report.png) is that file, rendered by a
+headless browser:
 
 ![flaky-hunter HTML report](docs/report.png)
+
+`--format sarif` writes standard SARIF 2.1.0 with one finding per flaky test
+(rule `FH001`, the test file as its location, a stable fingerprint, and score /
+failure-rate / impact as properties), so the same findings land in GitHub's code
+scanning UI:
+
+```yaml
+- name: flaky tests
+  run: flaky-hunter report results/ --format sarif -o flaky.sarif
+- uses: github/codeql-action/upload-sarif@v3
+  with:
+    sarif_file: flaky.sarif
+```
 
 ### Supported inputs
 
@@ -214,16 +236,31 @@ not carry one, and the tool says so instead of inventing a number.
 ```console
 $ python -m flaky_hunter analyze examples/raw-log
   flaky-hunter  10 runs  10 files  250 results
-  ------------------------------------------------------------------------------------------------
+  ────────────────────────────────────────────────────────────────────────────────────────────────
   25 tests tracked   2 flaky   17 failing observations   ~0ms of CI time in flaky tests
   fixed 1   flaky 2   single-failure 2
 
-  leaderboard (ranked by impact = score x duration x failures)
-  #  test                                        score   fail  runs  P->F  impact    avg  history     verdict
-  1  tests/test_api.py::test_retry_after_timeo…   0.32   6/10   60%  0.50   1.937    n/a  ██✗✗✗██✗✗✗  flaky
-  2  tests/test_auth.py::test_legacy_login        0.32   6/10   60%  0.33   1.937    n/a  ✗✗✗✗█✗✗███  fixed
-  3  tests/test_api.py::test_fetch_times_out      0.27   3/10   30%  0.50   0.804    n/a  █✗███✗█✗██  flaky
-  4  tests/test_cache.py::test_eviction_race      0.06   1/10   10%  0.12   0.063    n/a  ██✗███████  single-failure
+  ▍ leaderboard  ranked by impact = score x duration x failures
+  #  test                                        score  fail  runs  P->F  impact  avg  history     verdict
+  1  tests/test_api.py::test_retry_after_timeo…   0.32  6/10   60%  0.50   1.937  n/a  ██✗✗✗██✗✗✗  flaky
+  2  tests/test_auth.py::test_legacy_login        0.32  6/10   60%  0.33   1.937  n/a  ✗✗✗✗█✗✗███  fixed
+  3  tests/test_api.py::test_fetch_times_out      0.27  3/10   30%  0.50   0.804  n/a  █✗███✗█✗██  flaky
+  4  tests/test_cache.py::test_eviction_race      0.06  1/10   10%  0.12   0.063  n/a  ██✗███████  single-failure
+  5  tests/test_metrics.py::test_flush_metrics    0.06  1/10   10%  0.12   0.063  n/a  ██✗███████  single-failure
+  6  tests/test_report.py::test_export_pdf        0.00  0/10    0%  0.00   0.000  n/a  ███████··█  stable
+
+  ▍ failure signatures  1 cluster(s) with 2+ tests
+     2 tests x 9 failures  socket.timeout: connection to <host><path> timed out <timing>
+       tests/test_api.py::test_retry_after_timeout
+       tests/test_api.py::test_fetch_times_out
+
+  ▍ suggested quarantine  2 test(s) above score 0.20
+    0.32  tests/test_api.py::test_retry_after_timeout  saves ~0ms
+    0.27  tests/test_api.py::test_fetch_times_out  saves ~0ms
+
+  run: flaky-hunter quarantine <results> --threshold 0.20
+
+  next  flaky-hunter explain <test-id>   |   flaky-hunter report results/ --format html   (6 ms)
 ```
 
 ### Baseline gate in CI
@@ -264,7 +301,7 @@ flowchart LR
     D --> J["Jaccard overlap on failing run-sets"]
     G --> K["signature clusters"]
     J --> L["union-find suspicion groups"]
-    I --> M["terminal · md · json · html"]
+    I --> M["terminal · md · json · sarif · html"]
     K --> M
     L --> M
     M --> N["quarantine → pytest.ini"]
@@ -366,32 +403,36 @@ be caught by ordinary CI, the 50% test never will.
 
 **3. Pure standard library, offline, single file of HTML.** No HTTP client means
 no credentials in CI, no rate limits and no flaky tests in the flaky-test tool. The
-HTML report has no CDN imports and no JS framework, so it opens from an artifact
-zip on a plane. The cost: no interactive filtering, no drill-down, no live
-dashboards. `--format json` is the escape hatch for anyone who wants to build
-those.
+HTML report has no CDN imports, no framework and no build step — the sorting,
+filtering, row expansion and theme toggle are a few kilobytes of inline vanilla
+JavaScript in that same file, so it opens from an artifact zip on a plane and keeps
+working with JavaScript disabled. The cost: the interactivity stops at one page.
+There is no live dashboard, no saved views and no server; `--format json` and
+`--format sarif` are the escape hatches for anything longer-lived.
 
 ## Performance
 
-Produced by `python benchmarks/run.py` (Windows 11, Python 3.12.10, one laptop
+Produced by `python benchmarks/run.py` (Windows 11, Python 3.12.13, one laptop
 core; the full table and raw JSON are in [benchmarks/RESULTS.md](benchmarks/RESULTS.md)
 and [benchmarks/results.json](benchmarks/results.json)):
 
 | corpus | runs | results | tests | analyse (s) | results/s |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| example-40x25 | 40 | 1,000 | 25 | 0.03 | 30,952 |
-| medium-200x25 | 200 | 5,000 | 25 | 0.19 | 26,289 |
-| large-1000x25 | 1,000 | 25,000 | 25 | 0.88 | 28,559 |
+| example-40x25 | 40 | 1,000 | 25 | 0.02 | 54,892 |
+| medium-200x25 | 200 | 5,000 | 25 | 0.08 | 60,200 |
+| large-1000x25 | 1,000 | 25,000 | 25 | 0.47 | 53,648 |
 
 | raw CI log fallback | file (MB) | tests | analyse (s) | results/s |
 | ---: | ---: | ---: | ---: | ---: |
-| 50,000 result lines | 2.6 | 120 | 0.67 | 74,177 |
-| 100,000 result lines | 5.2 | 120 | 1.31 | 76,111 |
+| 50,000 result lines | 2.6 | 120 | 0.31 | 159,583 |
+| 100,000 result lines | 5.2 | 120 | 0.66 | 151,136 |
 
-100,000 parsed test results in 1.31 s, including reading a 5.2 MB log from disk,
+100,000 parsed test results in 0.66 s, including reading a 5.2 MB log from disk,
 scoring, signature clustering and correlation detection. The scoring pass is
 O(results) with a per-test sort by run index; correlation detection only compares
 tests that failed at least twice, so it never becomes quadratic on a healthy suite.
+Rendering an already-computed analysis is not on the critical path either: the
+1,000-result HTML report takes 0.6 ms (`benchmarks/results.json`, `report_seconds`).
 
 ## Comparison
 
@@ -404,7 +445,7 @@ tests that failed at least twice, so it never becomes quadratic on a healthy sui
 | Works on historical artifacts | **yes** | no, only the current run | yes, if you upload |
 | Correlated-failure detection | yes (Jaccard + union-find) | no | partial |
 | Quarantine config generation | **yes** | no | manual |
-| Interactive UI | no | no | **yes** |
+| Interactive UI | sort, filter, drill-down in the static HTML report | no | **yes**, live dashboard |
 | Multi-language results | JUnit XML + pytest JSON + logs | pytest only | broad, via agents |
 
 **pytest-rerunfailures is better** if what you want is a green build in ten
@@ -423,9 +464,10 @@ you already have.
   independently listed tests.
 - A compact, diffable baseline format so baseline changes are reviewable in a
   pull request.
-- `--format sarif` so findings show up in GitHub's code scanning UI.
 - `flaky-hunter tune` to pick a threshold from a team's own history, exposing the
   sweep that `benchmarks/evaluate.py` already prints.
+- Triaging a cluster as one work item: today the report links correlated tests to
+  each other, but quarantine still lists them one by one.
 
 What was deliberately left out of 1.0 — automatic bisection, live CI APIs, rerun
 orchestration, ML classification — is documented with reasons in
@@ -437,15 +479,17 @@ Every number in this section is measured, not estimated:
 
 | check | command | result |
 | --- | --- | --- |
-| tests | `pytest -q` | 166 passing, no network, no sleeps |
-| coverage | `pytest --cov=flaky_hunter --cov-branch` | 92% line+branch over `src/flaky_hunter` |
+| tests | `pytest -q` | 184 passing, no network, no sleeps |
+| coverage | `pytest --cov=flaky_hunter --cov-branch` | 93% line+branch over `src/flaky_hunter` |
 | lint | `ruff check . && ruff format --check .` | clean at line length 100 |
 | CI | GitHub Actions | Python 3.10, 3.11 and 3.12, all green |
 
 The suite covers every parser (happy path, malformed, empty, unicode CJK + emoji, 2,000-result
 smoke test), the scoring maths against hand-computed values, the report renderers
-(including HTML escaping of untrusted test names), quarantine merge semantics against a
-pre-existing `pytest.ini`, baseline diffing, and the CLI exit codes 0/1/2.
+(including HTML escaping of untrusted test names, the interactive report markers and the
+SARIF shape), quarantine merge semantics against a pre-existing `pytest.ini`, baseline
+diffing, the ASCII fallback for consoles that cannot encode the block glyphs, and the CLI
+exit codes 0/1/2.
 
 
 ## Contributing

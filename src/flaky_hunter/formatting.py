@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import html
 import re
 from collections.abc import Sequence
 
-from .ansi import GLYPH_COLOURS, GLYPHS, Painter
+from .ansi import ASCII_GLYPHS, GLYPH_COLOURS, GLYPHS, Painter, unicode_glyphs
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -59,14 +60,16 @@ def truncate(text: str, width: int) -> str:
         return text
     if width <= 3:
         return text[:width]
-    return text[: width - 1] + "\u2026"
+    mark = "\u2026" if unicode_glyphs() else "..."
+    return text[: width - len(mark)] + mark
 
 
 def history_glyphs(history: Sequence[str], painter: Painter | None = None) -> str:
     """Terminal sparkline: one glyph per run, oldest first."""
+    table = GLYPHS if unicode_glyphs() else ASCII_GLYPHS
     if painter is None:
-        return "".join(GLYPHS.get(o, "?") for o in history)
-    return "".join(painter(GLYPHS.get(o, "?"), GLYPH_COLOURS.get(o, "")) for o in history)
+        return "".join(table.get(o, "?") for o in history)
+    return "".join(painter(table.get(o, "?"), GLYPH_COLOURS.get(o, "")) for o in history)
 
 
 def history_emoji(history: Sequence[str]) -> str:
@@ -76,9 +79,18 @@ def history_emoji(history: Sequence[str]) -> str:
 
 
 def svg_sparkline(
-    history: Sequence[str], *, width: int = 180, height: int = 18, gap: int = 2
+    history: Sequence[str],
+    *,
+    width: int = 180,
+    height: int = 18,
+    gap: int = 2,
+    labels: Sequence[str] | None = None,
 ) -> str:
-    """Inline SVG bar sparkline: green pass bars, red failure bars."""
+    """Inline SVG bar sparkline: green pass bars, red failure bars.
+
+    ``labels`` adds a ``<title>`` per bar, so hovering a bar in the HTML report
+    names the run and its outcome instead of showing an anonymous rectangle.
+    """
     runs = max(len(history), 1)
     cell = max((width - gap * (runs - 1)) / runs, 1.0)
     parts = [
@@ -97,8 +109,12 @@ def svg_sparkline(
             colour = PASS_COLOUR
             bar = height
         y = height - bar
+        title = ""
+        if labels is not None and index < len(labels):
+            title = f"<title>{html.escape(str(labels[index]))}</title>"
         parts.append(
-            f'<rect x="{x:.1f}" y="{y}" width="{cell:.1f}" height="{bar}" rx="1" fill="{colour}"/>'
+            f'<rect x="{x:.1f}" y="{y}" width="{cell:.1f}" height="{bar}" rx="1" '
+            f'fill="{colour}">{title}</rect>'
         )
     parts.append("</svg>")
     return "".join(parts)

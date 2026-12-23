@@ -18,7 +18,7 @@ from .loader import load_results
 from .model import Run, TestCase, normalize_outcome
 from .stats import MarkovChain, TestStats, flaky_tests, wilson_lower
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 __all__ = [
     "Analysis",

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "flaky-hunter"
-version = "1.0.0"
+version = "1.1.0"
 description = "Find the tests that waste your CI minutes: statistical flakiness scoring over JUnit results, correlated-failure detection and quarantine config generation."
 readme = "README.md"
 requires-python = ">=3.10"

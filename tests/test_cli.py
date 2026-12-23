@@ -102,10 +102,12 @@ def test_no_command_prints_help(capsys):
 
 
 def test_version_flag(capsys):
+    from flaky_hunter import __version__
+
     with pytest.raises(SystemExit) as excinfo:
         main(["--version"])
     assert excinfo.value.code == 0
-    assert "1.0.0" in capsys.readouterr().out
+    assert __version__ in capsys.readouterr().out
 
 
 def test_report_writes_markdown_file(tmp_path, capsys):

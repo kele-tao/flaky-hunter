@@ -248,5 +248,7 @@ def test_module_entry_point_runs(tmp_path):
         cwd=str(repo_root),
         timeout=60,
     )
+    from flaky_hunter import __version__
+
     assert proc.returncode == 0
-    assert "1.0.0" in proc.stdout
+    assert __version__ in proc.stdout

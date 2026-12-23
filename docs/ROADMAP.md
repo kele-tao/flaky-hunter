@@ -1,9 +1,9 @@
 # Roadmap
 
-flaky-hunter 1.0 is deliberately narrow. This page records what is *not* in the
+flaky-hunter is deliberately narrow. This page records what is *not* in the
 release, so nobody has to guess whether a missing feature is an oversight.
 
-## Cut from 1.0 on purpose
+## Cut on purpose
 
 | Idea | Why it is not here |
 | --- | --- |
@@ -12,7 +12,7 @@ release, so nobody has to guess whether a missing feature is an oversight.
 | Test-level rerun orchestration (`--rerun-failed 5`) | flaky-hunter only reads results. Rerunning is the CI system's job; the tool tells you *what* to rerun. |
 | ML classification of flaky vs broken | A two-parameter statistical model is auditable and explains itself in `explain`. A classifier that cannot justify a verdict is worse than no verdict. |
 | Coverage-style historical database (SQLite) | The input is already a directory of runs. Adding state makes the tool harder to run in CI and harder to test. |
-| Plotly/D3 interactive charts | Would break the "one self-contained HTML file, works offline" property. Inline SVG sparklines cover the need. |
+| Charting libraries (Plotly/D3) from a CDN | Would break the "one self-contained HTML file, works offline" property. The report stays inline SVG plus a little vanilla JavaScript for sorting, filtering and row expansion. |
 
 ## Next steps, in priority order
 
@@ -26,11 +26,12 @@ release, so nobody has to guess whether a missing feature is an oversight.
 3. **Baseline storage as a git-friendly summary.** `baseline.json` grows with the
    test suite. A compact, diffable form (one line per test, sorted) would make
    baseline review possible in a pull request.
-4. **`--format sarif`** so flaky findings appear in GitHub's code scanning UI
-   next to ordinary static-analysis results.
-5. **Parameter sweep helper.** `benchmarks/evaluate.py` already prints a threshold
+4. **Parameter sweep helper.** `benchmarks/evaluate.py` already prints a threshold
    sweep. Exposing it as `flaky-hunter tune` would let a team pick a threshold
    from its own history instead of copying ours.
+5. **Cluster-level triage.** The report links correlated tests to each other and
+   the JSON exposes `suspicion_groups`; quarantine still emits one entry per
+   test. One work item per cluster is the natural next step.
 
 ## Known limitations of the current release
 

@@ -4,6 +4,37 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-23
+
+### Added
+
+- **Interactive HTML report.** The leaderboard is now sortable by any column,
+  filterable by test name and verdict, and every row expands to the evidence
+  behind it (failure rate, Wilson bound, Markov rates, flip ratio, the score
+  arithmetic, recent failure messages, correlated peers). Sparkline bars name
+  their run on hover, and the page follows the system dark/light preference with
+  a manual toggle — all from the same single offline file, no CDN, no framework.
+- **`--format sarif`.** Standard SARIF 2.1.0 output (rule `FH001`, one finding per
+  flaky test, test file as the location, stable fingerprint, score / failure
+  rate / impact as properties) for GitHub code scanning and other SARIF consumers.
+- **ASCII fallback for narrow terminals.** When stdout's encoding cannot encode
+  the block glyphs (a Windows console on cp936, an ASCII pipe), the terminal
+  reports degrade to `#`/`X`/`.`/`|`/`-` instead of raising `UnicodeEncodeError`.
+
+### Changed
+
+- Terminal output: coloured section headers with an accent bar, a box-drawing
+  rule, and score values coloured against the flakiness threshold.
+- The HTML summary card "flaky CI time" is now labelled "wasted CI time" and
+  explains its formula in a tooltip.
+
+### Fixed
+
+- The HTML report's embedded `window.__FLAKY_HUNTER__` payload was HTML-escaped
+  (`&quot;`) and therefore a JavaScript syntax error on every page load.
+- Writing a report to a legacy-encoded pipe no longer crashes with a traceback
+  mid-render.
+
 ## [1.0.0] - 2026-11-23
 
 First public release.
